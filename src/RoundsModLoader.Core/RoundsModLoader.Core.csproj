@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Everything the app does with files: finding the game, reading dropped mods, checking them
+       against the game, installing with backups. No UI here, so it is tested on every platform. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RoundsModLoader.Tests" />
+  </ItemGroup>
+
+</Project>

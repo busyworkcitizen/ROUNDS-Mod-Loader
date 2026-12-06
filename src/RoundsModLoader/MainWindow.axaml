@@ -1,0 +1,88 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:RoundsModLoader"
+        x:Class="RoundsModLoader.MainWindow"
+        x:DataType="local:MainWindow"
+        Title="ROUNDS Mod Loader"
+        Icon="/Assets/icon.png"
+        Width="760" Height="820" MinWidth="560" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        DragDrop.AllowDrop="True">
+
+  <DockPanel Margin="24,20,24,20">
+
+    <!-- The game the mods go into -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,16">
+      <StackPanel Spacing="2">
+        <TextBlock Text="ROUNDS Mod Loader" FontSize="26" FontWeight="SemiBold" />
+        <TextBlock x:Name="GamePath" TextWrapping="Wrap" Margin="0,8,0,0" />
+        <TextBlock x:Name="GameStatus" TextWrapping="Wrap" Classes="muted" FontSize="13" />
+      </StackPanel>
+      <Button Grid.Column="1" x:Name="ChangeGameButton" Content="Change game folder…" VerticalAlignment="Bottom" />
+    </Grid>
+
+    <!-- Drop zone -->
+    <Border DockPanel.Dock="Top" x:Name="DropZone" CornerRadius="12" BorderThickness="2" Height="150"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+            Background="{DynamicResource SystemControlBackgroundBaseLowBrush}">
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
+        <TextBlock x:Name="DropTitle" Text="Drop mod files here" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" />
+        <TextBlock Text="a .zip, a .dll or a mod folder" Classes="muted" HorizontalAlignment="Center" />
+        <Button x:Name="ChooseFilesButton" Content="Choose files…" HorizontalAlignment="Center" Margin="0,6,0,0" />
+      </StackPanel>
+    </Border>
+
+    <!-- What a drop will change, and how it went -->
+    <Border DockPanel.Dock="Top" x:Name="Panel" Classes="card" Margin="0,16,0,0" IsVisible="False">
+      <StackPanel Spacing="10">
+        <TextBlock x:Name="PanelTitle" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <ProgressBar x:Name="Busy" IsIndeterminate="True" IsVisible="False" />
+        <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+          <ItemsControl x:Name="PanelLines">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="local:Line">
+                <Grid ColumnDefinitions="26,*" Margin="0,3">
+                  <TextBlock Text="{Binding Mark}" Foreground="{Binding MarkBrush}" FontWeight="Bold" />
+                  <StackPanel Grid.Column="1" Spacing="1">
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Classes="muted" FontSize="12" IsVisible="{Binding HasDetail}" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <CheckBox x:Name="IncludeRiskyBox" IsVisible="False">
+          <TextBlock x:Name="IncludeRiskyText" TextWrapping="Wrap" />
+        </CheckBox>
+        <CheckBox x:Name="RemoveExtrasBox" IsVisible="False">
+          <TextBlock x:Name="RemoveExtrasText" TextWrapping="Wrap" />
+        </CheckBox>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="PrimaryButton" Classes="accent" />
+          <Button x:Name="SecondaryButton" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- The mods in the game -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,20,0,8">
+      <TextBlock x:Name="InstalledTitle" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <Button Grid.Column="1" x:Name="ExportButton" Content="Make a zip of all mods…" Margin="0,0,8,0" />
+      <Button Grid.Column="2" x:Name="RemoveButton" Content="Take out…" IsEnabled="False" />
+    </Grid>
+    <TextBlock DockPanel.Dock="Bottom" x:Name="Footer" Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+               Text="Click mods to pick them for a zip or to take out. Everything this app takes out is kept in BepInEx/mod-loader-backups." />
+    <ListBox x:Name="InstalledList" SelectionMode="Multiple,Toggle">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="local:ModRow">
+          <StackPanel Spacing="1" Margin="0,1">
+            <TextBlock Text="{Binding Name}" />
+            <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="12" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+  </DockPanel>
+</Window>
