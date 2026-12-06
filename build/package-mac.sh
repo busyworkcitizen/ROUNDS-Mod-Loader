@@ -46,7 +46,8 @@ done
 codesign --force --sign - "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 
-# Start the finished app, when this Mac can run it: it opens its window and closes by itself.
+# Start the finished app, when this Mac can run it: it opens its window, makes a zip of a test mod, drops
+# it and puts it in (src/RoundsModLoader/SmokeTest.cs), then closes by itself.
 if [ "$(uname -m)" = "$arch" ]; then
   "$app/Contents/MacOS/RoundsModLoader" --smoke-test &
   pid=$!
@@ -59,8 +60,8 @@ if [ "$(uname -m)" = "$arch" ]; then
     echo "The app didn't close by itself within 60 seconds" >&2
     exit 1
   fi
-  wait "$pid" || { echo "The app failed to start" >&2; exit 1; }
-  echo "The app started and closed normally"
+  wait "$pid" || { echo "The app failed its smoke test (see above)" >&2; exit 1; }
+  echo "The app started, handled a zip of mods and closed normally"
 fi
 
 mkdir -p "$out"

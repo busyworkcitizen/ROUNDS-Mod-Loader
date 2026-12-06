@@ -19,6 +19,16 @@ try {
     New-Item -ItemType Directory -Force $Out | Out-Null
     $exe = Join-Path $Out "ROUNDS-Mod-Loader-Windows.exe"
     Copy-Item (Join-Path $work "RoundsModLoader.exe") $exe -Force
+
+    # Start the finished app: it opens its window, makes a zip of a test mod, drops it and puts it in
+    # (src/RoundsModLoader/SmokeTest.cs), then closes by itself.
+    $log = Join-Path $work "smoke-test.txt"
+    $app = Start-Process $exe -ArgumentList "--smoke-test" -RedirectStandardOutput $log -PassThru
+    $null = $app.Handle # so ExitCode is known after it ends
+    if (-not $app.WaitForExit(90000)) { $app.Kill(); throw "The app didn't close by itself within 90 seconds" }
+    Get-Content $log
+    if ($app.ExitCode -ne 0) { throw "The app failed its smoke test (exit code $($app.ExitCode))" }
+
     "Made $exe ({0:0.0} MB)" -f ((Get-Item $exe).Length / 1MB)
 }
 finally {

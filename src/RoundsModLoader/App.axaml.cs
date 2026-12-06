@@ -20,7 +20,11 @@ public partial class App : Application
                 window.Opened += (_, _) => DispatcherTimer.RunOnce(() =>
                 {
                     Console.WriteLine("smoke test: the window opened");
-                    desktop.Shutdown(0);
+                    var problem = SmokeTest.CheckModFiles();
+                    Console.WriteLine(problem == null
+                        ? "smoke test: a zip of mods was made, dropped and put in"
+                        : "smoke test FAILED with mod files: " + problem);
+                    desktop.Shutdown(problem == null ? 0 : 1);
                 }, TimeSpan.FromSeconds(3));
             }
         }
