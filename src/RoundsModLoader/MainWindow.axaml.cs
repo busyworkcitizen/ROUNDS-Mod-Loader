@@ -613,12 +613,20 @@ public partial class MainWindow : Window
         SetEnabled(false);
         try
         {
+            if (ProgramFile.Changed())
+            {
+                ShowOpenAgain("Nothing was changed in your game.");
+                return;
+            }
             await action();
         }
         catch (Exception ex)
         {
             DropStaging();
-            ShowMessage("Something went wrong", new Line("!", ex.Message, "Nothing was changed in your game unless it says so above.", Red));
+            if (ProgramFile.Changed())
+                ShowOpenAgain("Nothing was changed in your game unless it says so above.");
+            else
+                ShowMessage("Something went wrong", new Line("!", ex.Message, "Nothing was changed in your game unless it says so above.", Red));
         }
         finally
         {
@@ -626,6 +634,13 @@ public partial class MainWindow : Window
             SetEnabled(true);
         }
     }
+
+    /// <summary>The app was moved or replaced while open (see ProgramFile): it can't load its parts any more.</summary>
+    void ShowOpenAgain(string nothingChanged) =>
+        ShowMessage("Open ROUNDS Mod Loader again",
+            new Line("!", "ROUNDS Mod Loader was moved, or replaced by a newer version, while it was open, so it can't do this any more.",
+                (_mac ? "Quit it (ROUNDS Mod Loader menu › Quit, or ⌘Q) and open it again from Applications." : "Close it and open it again.")
+                + " Then try again. " + nothingChanged, Orange));
 
     void SetEnabled(bool on)
     {

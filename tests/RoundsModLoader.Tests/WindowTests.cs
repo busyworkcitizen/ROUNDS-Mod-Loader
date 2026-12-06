@@ -253,4 +253,30 @@ public class WindowTests
         Assert.NotNull(fake.Started);
         w.Close();
     }
+
+    // A Mac lets people move or replace an app while it is open; the app then can't load its parts any more.
+    [AvaloniaFact]
+    public async Task Asks_to_be_opened_again_after_being_moved_while_open()
+    {
+        using var g = new FakeGame();
+        using var fake = new StandIns(_ => () => true) { SteamRunning = true };
+        var changed = ProgramFile.Changed;
+        ProgramFile.Changed = () => true;
+        try
+        {
+            var w = new MainWindow(Array.Empty<string>(), g.Root, mac: true) { Width = 760, Height = 900 };
+            w.Show();
+            await Settle(w, () => w.PlayButton.IsEnabled);
+            Click(w.PlayButton);
+            await Settle(w, () => w.PanelTitle.Text == "Open ROUNDS Mod Loader again");
+            Assert.Equal("Open ROUNDS Mod Loader again", w.PanelTitle.Text);
+            Assert.Null(fake.Started);
+            w.CaptureRenderedFrame()?.Save(Path.Combine(Shots, "window-open-again.png"));
+            w.Close();
+        }
+        finally
+        {
+            ProgramFile.Changed = changed;
+        }
+    }
 }

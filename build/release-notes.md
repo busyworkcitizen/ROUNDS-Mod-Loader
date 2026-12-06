@@ -1,5 +1,7 @@
 Drop mod files onto the window and they go into your modded ROUNDS. Click **Play ROUNDS Modded** to play with them: Steam's own Play button starts ROUNDS without mods.
 
+**New in 1.1.1:** if dropping a zip said "Could not load file or assembly 'System.IO.Compression'", the app had been moved (for example from Downloads into Applications) or replaced by a newer version while it was open. Quit it (⌘Q) and open it again. The app now notices this itself and says **Open ROUNDS Mod Loader again** instead. Every build is now also checked by making, dropping and putting in a zip of mods with the finished app, on a Mac and on Windows.
+
 On a Mac, if macOS says ROUNDS or libdoorstop.dylib "can't be opened", tick **Get past macOS's block** and click Play again.
 
 **Which file to download**

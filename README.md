@@ -20,6 +20,7 @@ Not sure which Mac you have? Apple menu → **About This Mac**. "Chip: Apple …
 
 **The first time on a Mac:** unzip it, move **ROUNDS Mod Loader** to Applications and double-click it. The Mac says it can't check the app, because it isn't from the App Store. Click **Done**, open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. After that it opens normally.
 If the Mac ever says the app "is damaged", open Terminal and run `xattr -cr "/Applications/ROUNDS Mod Loader.app"`, then try again.
+Don't move the app, or replace it with a newer version, while it is open: quit it first (⌘Q). An app that was moved while open can't load its parts any more, and says **Open ROUNDS Mod Loader again**.
 
 **The first time on Windows:** if a blue "Windows protected your PC" box comes up, click **More info**, then **Run anyway**.
 

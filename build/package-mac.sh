@@ -46,22 +46,45 @@ done
 codesign --force --sign - "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 
-# Start the finished app, when this Mac can run it: it opens its window, makes a zip of a test mod, drops
-# it and puts it in (src/RoundsModLoader/SmokeTest.cs), then closes by itself.
-if [ "$(uname -m)" = "$arch" ]; then
-  "$app/Contents/MacOS/RoundsModLoader" --smoke-test &
-  pid=$!
+# Waits up to 60 seconds for the app started in the background to close; returns its exit code.
+finish() {
   for _ in $(seq 1 60); do
-    kill -0 "$pid" 2>/dev/null || break
+    kill -0 "$1" 2>/dev/null || break
     sleep 1
   done
-  if kill -0 "$pid" 2>/dev/null; then
-    kill "$pid"
+  if kill -0 "$1" 2>/dev/null; then
+    kill "$1"
     echo "The app didn't close by itself within 60 seconds" >&2
-    exit 1
+    return 1
   fi
-  wait "$pid" || { echo "The app failed its smoke test (see above)" >&2; exit 1; }
+  wait "$1"
+}
+
+if [ "$(uname -m)" = "$arch" ]; then
+  # Start the finished app, when this Mac can run it: it opens its window, makes a zip of a test mod, drops
+  # it and puts it in (src/RoundsModLoader/SmokeTest.cs), then closes by itself.
+  "$app/Contents/MacOS/RoundsModLoader" --smoke-test &
+  finish $! || { echo "The app failed its smoke test (see above)" >&2; exit 1; }
   echo "The app started, handled a zip of mods and closed normally"
+
+  # Moved while open: a Mac lets people move an app, or replace it with a newer version, while it is open,
+  # and the app then can't load the parts it hasn't used yet. It must notice (src/RoundsModLoader/ProgramFile.cs)
+  # and ask to be opened again.
+  signal="$work/moved-test"
+  mkdir -p "$signal" "$work/elsewhere"
+  "$app/Contents/MacOS/RoundsModLoader" --smoke-test-moved "$signal" &
+  pid=$!
+  for _ in $(seq 1 60); do
+    [ -e "$signal/ready" ] && break
+    sleep 1
+  done
+  mv "$app" "$work/elsewhere/"
+  touch "$signal/go"
+  noticed=1
+  finish "$pid" || noticed=0
+  mv "$work/elsewhere/ROUNDS Mod Loader.app" "$app"
+  [ "$noticed" = 1 ] || { echo "The app didn't notice that it was moved while open (see above)" >&2; exit 1; }
+  echo "Moved while open: the app noticed and asks to be opened again"
 fi
 
 mkdir -p "$out"
