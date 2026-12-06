@@ -7,8 +7,8 @@ set -euo pipefail
 rid="${1:?give osx-arm64 or osx-x64}"
 out="${2:-dist}"
 case "$rid" in
-  osx-arm64) kind="Apple-chip" ;;
-  osx-x64) kind="Intel" ;;
+  osx-arm64) kind="Apple-chip"; arch="arm64" ;;
+  osx-x64) kind="Intel"; arch="x86_64" ;;
   *) echo "unknown Mac kind: $rid" >&2; exit 1 ;;
 esac
 
@@ -18,7 +18,10 @@ version="$(dotnet msbuild "$project" -getProperty:Version)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-dotnet publish "$project" -c Release -r "$rid" --self-contained true -p:DebugType=none -o "$work/publish"
+# One file for the app's own code; the native libraries stay next to it as separate files. A Mac only
+# signs an app whose Contents/MacOS holds nothing but native code, so the .dll files must not be loose there.
+dotnet publish "$project" -c Release -r "$rid" --self-contained true \
+  -p:PublishSingleFile=true -p:DebugType=none -o "$work/publish"
 
 app="$work/ROUNDS Mod Loader.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
@@ -26,13 +29,39 @@ cp -R "$work/publish/." "$app/Contents/MacOS/"
 cp "$root/build/mac/icon.icns" "$app/Contents/Resources/icon.icns"
 sed "s/__VERSION__/$version/g" "$root/build/mac/Info.plist" > "$app/Contents/Info.plist"
 chmod +x "$app/Contents/MacOS/RoundsModLoader"
+echo "In Contents/MacOS:"
+ls -l "$app/Contents/MacOS"
 
 # Signed without an Apple developer account ("ad-hoc"): Macs with an Apple chip won't run unsigned code at all.
-# Every native file first, then the app around them.
-find "$app/Contents/MacOS" -type f \( -name "*.dylib" -o -perm -u+x \) -print0 |
-  while IFS= read -r -d '' f; do codesign --force --sign - "$f"; done
+# Every native library first, then the app around them (which signs its main program).
+for f in "$app/Contents/MacOS/"*; do
+  name="$(basename "$f")"
+  if ! file -b "$f" | grep -q "Mach-O"; then
+    echo "Not native code, a Mac won't sign the app with it in Contents/MacOS: $name" >&2
+    exit 1
+  fi
+  [ "$name" = "RoundsModLoader" ] && continue
+  codesign --force --sign - "$f"
+done
 codesign --force --sign - "$app"
-codesign --verify --deep --strict "$app"
+codesign --verify --deep --strict --verbose=2 "$app"
+
+# Start the finished app, when this Mac can run it: it opens its window and closes by itself.
+if [ "$(uname -m)" = "$arch" ]; then
+  "$app/Contents/MacOS/RoundsModLoader" --smoke-test &
+  pid=$!
+  for _ in $(seq 1 60); do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 1
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill "$pid"
+    echo "The app didn't close by itself within 60 seconds" >&2
+    exit 1
+  fi
+  wait "$pid" || { echo "The app failed to start" >&2; exit 1; }
+  echo "The app started and closed normally"
+fi
 
 mkdir -p "$out"
 zip="$out/ROUNDS-Mod-Loader-Mac-$kind.zip"
