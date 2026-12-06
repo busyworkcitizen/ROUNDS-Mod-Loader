@@ -11,15 +11,33 @@
 
   <DockPanel Margin="24,20,24,20">
 
-    <!-- The game the mods go into -->
+    <!-- The game the mods go into, and starting it -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,16">
       <StackPanel Spacing="2">
         <TextBlock Text="ROUNDS Mod Loader" FontSize="26" FontWeight="SemiBold" />
         <TextBlock x:Name="GamePath" TextWrapping="Wrap" Margin="0,8,0,0" />
         <TextBlock x:Name="GameStatus" TextWrapping="Wrap" Classes="muted" FontSize="13" />
       </StackPanel>
-      <Button Grid.Column="1" x:Name="ChangeGameButton" Content="Change game folder…" VerticalAlignment="Bottom" />
+      <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Bottom" Margin="16,0,0,0">
+        <Button x:Name="PlayButton" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                Padding="18,10" IsEnabled="False">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Path Data="M0,0 L11,6.5 L0,13 Z" Fill="{Binding $parent[Button].Foreground}" VerticalAlignment="Center" />
+            <TextBlock Text="Play ROUNDS Modded" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button x:Name="ChangeGameButton" Content="Change game folder…" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+      </StackPanel>
     </Grid>
+
+    <!-- Mac only: instead of "Open Anyway" in System Settings -->
+    <CheckBox DockPanel.Dock="Top" x:Name="MacBox" IsVisible="False" Margin="0,0,0,14">
+      <StackPanel Spacing="1">
+        <TextBlock Text="Get past macOS's block" TextWrapping="Wrap" />
+        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                   Text="For when macOS says ROUNDS or libdoorstop.dylib “can't be opened”. Play then takes macOS's download mark off this game's files, so nobody has to click “Open Anyway” in System Settings › Privacy &amp; Security." />
+      </StackPanel>
+    </CheckBox>
 
     <!-- Drop zone -->
     <Border DockPanel.Dock="Top" x:Name="DropZone" CornerRadius="12" BorderThickness="2" Height="150"

@@ -1,4 +1,6 @@
-Drop mod files onto the window and they go into your modded ROUNDS.
+Drop mod files onto the window and they go into your modded ROUNDS. Click **Play ROUNDS Modded** to play with them: Steam's own Play button starts ROUNDS without mods.
+
+On a Mac, if macOS says ROUNDS or libdoorstop.dylib "can't be opened", tick **Get past macOS's block** and click Play again.
 
 **Which file to download**
 

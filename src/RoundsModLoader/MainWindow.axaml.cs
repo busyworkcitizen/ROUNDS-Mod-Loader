@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     readonly string[] _startupFiles;
     readonly string? _fixedGamePath; // set by the tests: then settings are neither read nor saved
     readonly Settings _settings;
+    readonly bool _mac;
     GameInstall? _game;
     Staging? _staging;
     InstallPlan? _plan;
@@ -38,13 +39,24 @@ public partial class MainWindow : Window
 
     public MainWindow() : this(Array.Empty<string>()) { }
 
-    public MainWindow(string[] startupFiles, string? gamePath = null)
+    /// <param name="mac">The tests set it to see the Mac version of the window on any computer.</param>
+    public MainWindow(string[] startupFiles, string? gamePath = null, bool? mac = null)
     {
         _startupFiles = startupFiles;
         _fixedGamePath = gamePath;
         _settings = gamePath == null ? Settings.Load() : new Settings();
+        _mac = mac ?? OperatingSystem.IsMacOS();
         InitializeComponent();
 
+        MacBox.IsVisible = _mac;
+        MacBox.IsChecked = _settings.ClearMacDownloadMark;
+        MacBox.IsCheckedChanged += (_, _) =>
+        {
+            _settings.ClearMacDownloadMark = MacBox.IsChecked == true;
+            if (_fixedGamePath == null) _settings.Save();
+        };
+
+        PlayButton.Click += async (_, _) => await Run(PlayAsync);
         ChangeGameButton.Click += async (_, _) => await Run(PickGameAsync);
         ChooseFilesButton.Click += async (_, _) => await Run(ChooseFilesAsync);
         ExportButton.Click += async (_, _) => await Run(ExportAsync);
@@ -157,6 +169,142 @@ public partial class MainWindow : Window
         RemoveButton.Content = n == 0 ? "Take out…" : $"Take out {n}…";
         RemoveButton.IsEnabled = n > 0 && !_busy;
         ExportButton.IsEnabled = _game != null && !_busy && (InstalledList.ItemCount > 0);
+        PlayButton.IsEnabled = _game != null && !_busy;
+    }
+
+    // ---- Playing ----
+
+    /// <summary>Starts the game with its mods (Steam's Play button starts it without them), then follows
+    /// BepInEx's log until the mods have loaded or something went wrong.</summary>
+    async Task PlayAsync()
+    {
+        if (_game == null) return;
+        DropStaging();
+        var game = _game;
+        var command = GameLauncher.CommandFor(game, _mac, out var problem);
+        if (command == null)
+        {
+            ShowMessage("This ROUNDS can't be started from here", new Line("!", problem, game.Root, Orange));
+            return;
+        }
+        if (Installer.IsGameRunning())
+        {
+            ShowMessage("ROUNDS is already open", new Line("!", "Quit it first, then click Play again.",
+                IsSteamCopy(game) ? "" : "A ROUNDS started from Steam has no mods.", Orange));
+            return;
+        }
+
+        if (_mac)
+        {
+            if (MacBox.IsChecked == true)
+            {
+                await Task.Run(() => MacDownloadMark.Clear(game.Root));
+            }
+            else if (await Task.Run(() => MacDownloadMark.IsOn(game.Root)))
+            {
+                ShowPanel(new List<Line>
+                {
+                    new("!", "macOS would stop the mod loader: this game's files came from a download.",
+                        "It would say libdoorstop.dylib “can't be opened”, and ROUNDS would close.", Orange),
+                    new("i", "“Let it through and play” ticks “Get past macOS's block” at the top: the download mark comes off this game's files, like “Open Anyway” in System Settings › Privacy & Security would do.", "", Gray),
+                }, "Let it through and play", async () => { MacBox.IsChecked = true; await PlayAsync(); },
+                "Cancel", CancelAsync, "macOS would block the mods");
+                return;
+            }
+        }
+
+        if (!GameLauncher.IsSteamRunning())
+        {
+            var started = await Task.Run(GameLauncher.StartSteam);
+            ShowPanel(new List<Line>
+            {
+                started
+                    ? new("i", "Steam wasn't running, so it is starting now.", "Online play and your Steam name need it.", Gray)
+                    : new("!", "Steam isn't running, and it couldn't be started from here. Start Steam yourself.", "Online play and your Steam name need it.", Orange),
+                new("i", "Once Steam has finished logging in, click Play.", "", Gray),
+            }, "Play", PlayAsync, "Cancel", CancelAsync, "Steam first");
+            return;
+        }
+
+        GameLauncher.EnsureSteamAppId(game);
+        ShowBusy("Starting ROUNDS…");
+        var startedAt = DateTime.UtcNow;
+        var running = GameLauncher.Start(command);
+        var watch = new LaunchWatch(GameLauncher.LogPath(game), startedAt);
+        LaunchOutcome? outcome = null;
+        while (outcome == null)
+        {
+            await Task.Delay(GameLauncher.PollInterval);
+            outcome = await Task.Run(() => watch.Check(running(), DateTime.UtcNow - startedAt));
+            if (outcome == null && watch.Started)
+                PanelTitle.Text = $"Starting ROUNDS… {watch.Loaded} mod plugin{(watch.Loaded == 1 ? "" : "s")} loaded so far";
+        }
+        ShowLaunch(outcome.Value, watch, game);
+    }
+
+    void ShowLaunch(LaunchOutcome outcome, LaunchWatch watch, GameInstall game)
+    {
+        var log = GameLauncher.LogPath(game);
+        Func<Task> showLog = async () => { await Launcher.LaunchFileInfoAsync(new FileInfo(log)); };
+        var lines = new List<Line>();
+        switch (outcome)
+        {
+            case LaunchOutcome.Loaded:
+                lines.Add(new Line("✓", "ROUNDS is running with its mods.", $"{watch.Loaded} mod plugin{(watch.Loaded == 1 ? "" : "s")} loaded", Green));
+                if (!IsSteamCopy(game))
+                    lines.Add(new Line("i", "Next time, start it here too: Steam's own Play button starts ROUNDS without mods.", "", Gray));
+                ShowPanel(lines, null, null, "OK", CancelAsync, "Have fun!");
+                return;
+
+            case LaunchOutcome.LoadedWithProblems:
+                lines.Add(new Line("!", "ROUNDS is running, but these mods didn't load:", "", Orange));
+                lines.AddRange(watch.Failures.Take(6).Select(f => new Line("×", f, "", Red)));
+                if (watch.Failures.Count > 6) lines.Add(new Line("×", $"… and {watch.Failures.Count - 6} more", "", Red));
+                lines.Add(new Line("i", "BepInEx's log has the details:", log, Gray));
+                ShowPanel(lines, "Show the log", showLog, "OK", CancelAsync, "Some mods didn't load");
+                return;
+
+            case LaunchOutcome.TooSlow:
+                lines.Add(new Line("!", $"The mods still hadn't finished loading after {LaunchWatch.GiveUpAfter.TotalMinutes:0} minutes ({watch.Loaded} so far).",
+                    "ROUNDS may still be starting: have a look at it.", Orange));
+                lines.Add(new Line("i", "BepInEx's log shows how far it got:", log, Gray));
+                ShowPanel(lines, "Show the log", showLog, "OK", CancelAsync, "Still starting?");
+                return;
+        }
+
+        lines.Add(outcome == LaunchOutcome.ClosedEarly
+            ? new Line("!", "ROUNDS closed before its mods had loaded.", "", Red)
+            : new Line("!", "ROUNDS started without its mods: the mod loader didn't start.", "Quit that ROUNDS: it has no mods.", Red));
+        if (_mac && MacBox.IsChecked != true)
+        {
+            lines.Add(new Line("i", "Did macOS say ROUNDS or libdoorstop.dylib “can't be opened”? Then macOS blocked it. Either:", "", Gray));
+            lines.Add(new Line("1", "Tick “Get past macOS's block” at the top and click Play again, or", "", Gray));
+            lines.Add(new Line("2", "click “Open Privacy & Security”, scroll down, click “Open Anyway”, then click Play again.", "", Gray));
+            ShowPanel(lines, "Open Privacy & Security", OpenPrivacySettingsAsync, "OK", CancelAsync, "ROUNDS didn't start with its mods");
+            return;
+        }
+        if (watch.Started)
+        {
+            lines.Add(new Line("i", "BepInEx's log may say why:", log, Gray));
+            ShowPanel(lines, "Show the log", showLog, "OK", CancelAsync, "ROUNDS didn't start with its mods");
+        }
+        else
+        {
+            lines.Add(new Line("i", "BepInEx didn't get as far as writing its log. A screenshot of this window helps whoever set up your mods.", game.Root, Gray));
+            ShowPanel(lines, null, null, "OK", CancelAsync, "ROUNDS didn't start with its mods");
+        }
+    }
+
+    /// <summary>Whether this is the Steam copy itself, with BepInEx put straight into it (rather than a
+    /// separate "ROUNDS Modded" copy, which Steam's Play button doesn't start).</summary>
+    static bool IsSteamCopy(GameInstall game) =>
+        game.Root.Contains("steamapps", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>System Settings at Privacy &amp; Security (System Preferences → Security &amp; Privacy before macOS 13).</summary>
+    static async Task OpenPrivacySettingsAsync()
+    {
+        using var open = System.Diagnostics.Process.Start("/usr/bin/open", new[] { "x-apple.systempreferences:com.apple.preference.security?General" });
+        await open.WaitForExitAsync();
     }
 
     // ---- Dropping and choosing files ----
@@ -321,7 +469,7 @@ public partial class MainWindow : Window
             return;
         }
         DropStaging();
-        await ShowResultAsync(result, result.Ok ? "Done. Start ROUNDS to play with them." : "Nothing was changed");
+        await ShowResultAsync(result, result.Ok ? "Done. Click Play ROUNDS Modded to play with them." : "Nothing was changed");
     }
 
     async Task CancelAsync()
@@ -482,7 +630,7 @@ public partial class MainWindow : Window
     void SetEnabled(bool on)
     {
         ChangeGameButton.IsEnabled = ChooseFilesButton.IsEnabled = PrimaryButton.IsEnabled = SecondaryButton.IsEnabled = on;
-        RemoveExtrasBox.IsEnabled = IncludeRiskyBox.IsEnabled = on;
+        RemoveExtrasBox.IsEnabled = IncludeRiskyBox.IsEnabled = MacBox.IsEnabled = on;
         InstalledList.IsEnabled = on;
         UpdateListButtons();
     }

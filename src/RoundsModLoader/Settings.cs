@@ -2,10 +2,12 @@ using System.Text.Json;
 
 namespace RoundsModLoader;
 
-/// <summary>What the app remembers between starts: the game folder that was picked.</summary>
+/// <summary>What the app remembers between starts: the game folder that was picked, and on a Mac whether
+/// Play takes macOS's download mark off the game's files.</summary>
 sealed class Settings
 {
     public string? GamePath { get; set; }
+    public bool ClearMacDownloadMark { get; set; }
 
     static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ROUNDS Mod Loader", "settings.json");

@@ -1,6 +1,6 @@
 # ROUNDS Mod Loader
 
-Drop mod files onto the window and they go into your modded ROUNDS. For Windows and Mac.
+Drop mod files onto the window and they go into your modded ROUNDS. Then click **Play ROUNDS Modded** to play with them. For Windows and Mac.
 
 It is made for passing mods to friends: one player makes a zip of their mods, the other drops that zip in, and both games have the same mods. No unzipping and no copying files by hand.
 
@@ -48,11 +48,22 @@ It finds the game by itself when it is in one of the usual places: a `ROUNDS Mod
    | `×` | can't be added: it needs another mod, which the line names |
    | `−` | taken out (only when you tick the box for it) |
 
-4. Click **Put them in**. Start ROUNDS.
+4. Click **Put them in**, then **Play ROUNDS Modded**.
 
 Before anything goes in, every mod is checked against your game: that the other mods and parts of the game it uses are there. A mod made for an older ROUNDS, or one that needs a mod you don't have, gets a `!` with the reason, so you don't find out by the game breaking.
 
 A mod you switched off (in `BepInEx/plugins-disabled`) stays switched off when it is updated.
+
+## Playing
+
+Click **Play ROUNDS Modded**. It starts Steam first if Steam isn't running (click Play again once Steam has logged in), then starts the game with its mods and waits until BepInEx says every mod has loaded. If a mod didn't load, or the game closed, it says so.
+
+Steam's own Play button starts your normal Steam copy of ROUNDS, which has no mods. Everyone who plays together needs to start the modded copy, so their mods match.
+
+**On a Mac**, macOS can stop the mod loader: it says ROUNDS or `libdoorstop.dylib` "can't be opened", and the game closes. That happens when the game's files came from a download. There are two ways past it:
+
+- Tick **Get past macOS's block** under the game folder and click Play again. The app then takes macOS's download mark off the files in that game folder (what `xattr -dr com.apple.quarantine` does) before it starts the game. When the app sees those marks before a start, it offers to do this itself.
+- Or open **System Settings → Privacy & Security**, scroll down, click **Open Anyway**, and click Play again. After a blocked start, the app has a button that opens that page.
 
 ## Sharing your mods with a friend
 

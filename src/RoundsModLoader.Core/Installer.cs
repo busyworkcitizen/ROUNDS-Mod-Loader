@@ -11,8 +11,9 @@ public static class Installer
     /// <summary>A mod folder being copied in gets this suffix until it is complete.</summary>
     public const string TempSuffix = ".mod-loader-adding";
 
-    // For the tests: whether ROUNDS counts as running, and a failure after this many steps.
-    internal static Func<bool> IsGameRunning = GameProcess.IsRunning;
+    // Whether ROUNDS counts as running (the app's Play button asks too; the tests swap it), and for the
+    // tests a failure after this many steps.
+    public static Func<bool> IsGameRunning = GameProcess.IsRunning;
     internal static int? FailAfterSteps;
 
     public const string GameRunningMessage = "ROUNDS is open. Quit it first, then try again: the game uses its mod files while it runs.";

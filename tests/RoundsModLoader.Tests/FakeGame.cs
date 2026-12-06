@@ -27,16 +27,21 @@ sealed class FakeGame : IDisposable
         Directory.CreateDirectory(Drops);
 
         string managed;
+        // With the files BepInEx brings the mods in through: run_bepinex.sh and libdoorstop.dylib on a Mac,
+        // winhttp.dll on Windows.
         if (mac)
         {
             managed = Path.Combine(Root, "ROUNDS.app", "Contents", "Resources", "Data", "Managed");
             Directory.CreateDirectory(Path.Combine(Root, "ROUNDS.app", "Contents", "MacOS"));
+            File.WriteAllText(Path.Combine(Root, "run_bepinex.sh"), "#!/bin/sh\nexit 1\n");
+            File.WriteAllText(Path.Combine(Root, "libdoorstop.dylib"), "not really a library");
         }
         else
         {
             managed = Path.Combine(Root, "ROUNDS_Data", "Managed");
             Directory.CreateDirectory(Root);
             File.WriteAllText(Path.Combine(Root, "ROUNDS.exe"), "not really a game");
+            File.WriteAllText(Path.Combine(Root, "winhttp.dll"), "not really a library");
         }
         Directory.CreateDirectory(managed);
         foreach (var d in new[] { "core", "plugins", "config" })
